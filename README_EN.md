@@ -1,6 +1,6 @@
 # Rustas
 
-<img src="ui/assets/favicon.svg" width="28" height="28" alt="Rustas">
+<img src="ui/assets/favicon.svg" width="64" height="64" alt="Rustas">
 
 **Light-NAS playground · a fairly complete NAS dashboard** — one container bundles files, SMB/WebDAV shares, Docker containers & images, package installation, systemd services, a terminal and monitoring into a Fluent 2 workbench.
 
