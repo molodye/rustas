@@ -1,0 +1,467 @@
+/* ==========================================================================
+   Rustas · preview.html 展示型外壳
+   只服务样板间：顶部署名条、锚点占位、样板间抽屉与轻提示。
+   正式 WebUI（index.html）不加载本文件。
+   ========================================================================== */
+
+html.preview-mode,
+html.preview-mode body {
+  overflow-x: hidden;
+}
+
+.preview-strip {
+  position: sticky;
+  top: 0;
+  z-index: 350;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 7px 20px;
+  background: var(--bg-mica);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--stroke-subtle);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+.preview-strip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.preview-strip-badge .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.preview-strip-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-strip-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* 正式应用外壳承接原本 sticky 顶栏的滚动定位，避免盖住占位门屏 */
+.preview-app .topbar {
+  top: 44px;
+  z-index: 120;
+}
+
+/* 预览模式：门屏只作为 JS 的隐藏 / 显示宿主，不参与布局 */
+.preview-gate-anchor {
+  display: none !important;
+}
+
+/* 预览版右下角「样板间」浮钮（与 Toast 同层，不遮挡正式组件） */
+.preview-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 76px;
+  z-index: 360;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--stroke);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-16);
+  transition: background var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard);
+}
+
+.preview-fab:hover {
+  background: var(--bg-card-hover);
+  transform: translateY(-1px);
+}
+
+.preview-fab .ico {
+  width: 15px;
+  height: 15px;
+  color: var(--brand-text);
+}
+
+/* 样板间面板：右侧抽屉，样式沿用 Fluent 抽屉语言 */
+.preview-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  background: var(--bg-scrim);
+}
+
+.preview-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 710;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 100vw);
+  background: var(--bg-layer);
+  border-left: 1px solid var(--stroke-subtle);
+  box-shadow: var(--shadow-64);
+  animation: preview-panel-in 220ms var(--ease-decel) both;
+}
+
+@keyframes preview-panel-in {
+  from { transform: translateX(26px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.preview-panel-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--stroke-subtle);
+}
+
+.preview-panel-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.preview-panel-head p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--text-tertiary);
+}
+
+.preview-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 18px 22px;
+}
+
+.preview-panel-foot {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--stroke-subtle);
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pv-section + .pv-section {
+  margin-top: 22px;
+}
+
+.pv-section-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.pv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pv-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 8px 10px;
+  text-align: left;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  transition: background var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard);
+}
+
+.pv-btn:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--stroke-strong);
+}
+
+.pv-btn .ico {
+  width: 17px;
+  height: 17px;
+  color: var(--brand-text);
+  flex: none;
+}
+
+.pv-btn small {
+  display: block;
+  margin-top: 1px;
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  white-space: normal;
+}
+
+.pv-btn .pv-btn-main {
+  min-width: 0;
+}
+
+.pv-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--brand-border);
+  background: var(--brand-tint);
+  color: var(--brand-text);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.pv-banner .ico {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.pv-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--stroke-subtle);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.pv-kv:last-child {
+  border-bottom: 0;
+}
+
+.pv-kv .k {
+  color: var(--text-secondary);
+}
+
+.pv-kv .v {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+
+.pv-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  vertical-align: -2px;
+  margin-right: 6px;
+}
+
+.pv-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-tertiary);
+}
+
+/* 预览专用轻提示：不占用 #toast-container，避免和展示型 Toast 抢位 */
+.preview-toast-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 1300;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.preview-toast {
+  max-width: min(520px, calc(100vw - 40px));
+  padding: 9px 14px;
+  border-radius: var(--r-xl);
+  background: var(--bg-card);
+  border: 1px solid var(--stroke);
+  box-shadow: var(--shadow-16);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  animation: preview-toast-in 180ms var(--ease-decel) both;
+}
+
+.preview-toast.warn {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.preview-toast.err {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.preview-toast.ok {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+@keyframes preview-toast-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 720px) {
+  .preview-strip {
+    padding: 7px 12px;
+    gap: 8px;
+  }
+  .preview-strip-text {
+    display: none;
+  }
+  .preview-strip-actions .btn span {
+    display: none;
+  }
+  .preview-strip-actions .btn .ico {
+    display: inline-block;
+  }
+  .preview-fab {
+    right: 12px;
+    bottom: 12px;
+  }
+  .pv-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Chromium headless software compositing: keep the narrow inspector scrim a
+   plain translucent layer (no blur/animation) so it never paints opaque. */
+@media (max-width: 1120px) {
+  .preview-mode .preview-strip,
+  .preview-mode .topbar,
+  .preview-mode .drawer-scrim,
+  .preview-mode #modal {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .preview-mode #inspector-scrim.show {
+    background: rgba(0, 0, 0, 0.28);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    animation: none;
+  }
+  .preview-mode .split-view.inspector-open {
+    isolation: isolate;
+  }
+  .preview-mode #files-split.inspector-open .view-main,
+  .preview-mode #docker-split.inspector-open .view-main,
+  .preview-mode #software-split.inspector-open .view-main {
+    position: relative;
+    z-index: 0;
+  }
+  .preview-mode .split-view.inspector-open > .detail-pane {
+    z-index: 450;
+  }
+}
+
+/* 样板间提示条里的三档主题分段 + 面板里的四档主题分段 */
+.preview-strip-seg.segmented {
+  padding: 2px;
+  gap: 1px;
+}
+
+.preview-strip-seg.segmented button {
+  height: 28px;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.preview-strip-seg.segmented button .ico {
+  width: 14px;
+  height: 14px;
+}
+
+.pv-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0 8px;
+  border-bottom: 1px solid var(--stroke-subtle);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.pv-theme-row-label {
+  color: var(--text-secondary);
+}
+
+.pv-theme-seg.segmented {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.pv-theme-seg.segmented button {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .preview-strip-seg.segmented button span {
+    display: none;
+  }
+  .preview-strip-seg.segmented button {
+    padding: 0 7px;
+  }
+  .pv-theme-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .pv-theme-seg.segmented {
+    justify-content: flex-start;
+  }
+}

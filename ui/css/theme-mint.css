@@ -1,0 +1,102 @@
+/* ==========================================================================
+   Rustas · 薄荷绿主题（mint）· Fluent 2 亮色变体
+   --------------------------------------------------------------------------
+   与 light / dark 同级：data-theme="mint"。
+
+   设计推演（为什么是冷的薄荷绿，而不是草绿 / 橄榄绿 / 蓝绿）：
+   1. Fluent 2 的“材质”不是纯色：分层表面（canvas → layer → card）靠
+      亮度差 2~3% 区分层次，card 必须最亮、最“浮起来”。绿必须极浅。
+   2. 只动 hue、不动明度：取微软 Green 系偏青的绿（HSL ~156°），
+      同明度替换背景。纯绿（120°）像印刷纸，橄榄（70°）像黄铜。
+   3. 不抢品牌蓝：sa 的 #5b9dff 与 brand 的 #0f6cbd 在冷绿上更干净；
+      暖绿会让品牌蓝发灰。
+   4. 饱和度按层级递减：canvas 最“重”，layer/card 逐级变白；
+      控件、代码、文件图标保持原色。
+   5. 语义色（success / warning / danger）仍用 Fluent 原色，
+      避免和背景抢“这是状态还是底色”。
+   ========================================================================== */
+
+html[data-theme="mint"] {
+  color-scheme: light;
+
+  /* 表面：canvas 最“重”，layer/card 逐级变轻变白 */
+  --bg-canvas: #eaf4ee;
+  --bg-layer: #f7fbf8;
+  --bg-mica: rgba(247, 251, 248, 0.9);
+  --bg-card: #ffffff;
+  --bg-card-subtle: #f4faf6;
+  --bg-card-hover: #ecf6f0;
+  --bg-card-pressed: #e2f0e8;
+  --bg-input: #ffffff;
+  --bg-input-hover: #f4faf6;
+  --bg-subtle: #e4f1ea;
+  --bg-subtle-hover: #d8ebe1;
+  --bg-skeleton: #dcede5;
+  --bg-code: #e9f3ed;
+
+  /* 分隔线：只带一点点绿，避免“绿边”感 */
+  --stroke-subtle: #e0eee6;
+  --stroke: #d3e6dc;
+  --stroke-strong: #c2dbcf;
+  --stroke-heavy: #a9c9b9;
+
+  /* 文字：偏冷的中性墨绿灰，保持 WCAG AA */
+  --text-primary: #1d2a24;
+  --text-secondary: #55675e;
+  --text-tertiary: #667a70;
+  --text-disabled: #a3b3aa;
+  --text-inverse: #ffffff;
+
+  /* 品牌：沿用 Fluent 蓝，让绿底更像“环境色”而不是换品牌 */
+  --brand: #0f6cbd;
+  --brand-hover: #115ea3;
+  --brand-pressed: #0e4775;
+  --brand-text: #0f6cbd;
+  --brand-tint: #e4f3ec;
+  --brand-tint-hover: #cfe9dc;
+  --brand-tint-pressed: #b6dccb;
+  --brand-border: #b6dccb;
+  --brand-glow: rgba(15, 108, 189, 0.18);
+  --on-brand: #ffffff;
+
+  /* 语义色保持 Fluent 原值，只把底色调进薄荷体系 */
+  --success: #0e700e;
+  --success-solid: #107c10;
+  --success-bg: #eff8f0;
+  --success-border: #a3d6a5;
+  --warning: #9d5d00;
+  --warning-bg: #fff9f5;
+  --warning-border: #fdc886;
+  --danger: #b10e1c;
+  --danger-hover: #960b18;
+  --danger-solid: #c50f1f;
+  --danger-bg: #fdf3f4;
+  --danger-border: #eeacb2;
+  --purple: #5b2d90;
+  --purple-bg: #f7f4fb;
+  --purple-border: #d8c7ef;
+  --teal: #00666d;
+  --teal-bg: #eefafb;
+
+  /* 阴影：带一点冷色，避免灰黑阴影在绿底上显脏 */
+  --shadow-2: 0 1px 2px rgba(15, 46, 32, 0.07);
+  --shadow-4: 0 2px 4px rgba(15, 46, 32, 0.08);
+  --shadow-8: 0 4px 8px rgba(15, 46, 32, 0.1);
+  --shadow-16: 0 8px 16px rgba(15, 46, 32, 0.12);
+  --shadow-28: 0 14px 28px rgba(15, 46, 32, 0.14);
+  --shadow-64: 0 0 2px rgba(15, 46, 32, 0.12), 0 32px 64px rgba(15, 46, 32, 0.16);
+
+  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #0f6cbd;
+
+  /* 关于页 hero 的薄荷光晕：替代原来的蓝色光晕 */
+  --hero-glow: radial-gradient(900px 420px at 12% -20%, rgba(48, 178, 120, 0.14), transparent 62%),
+    radial-gradient(720px 360px at 96% 0%, rgba(91, 157, 255, 0.08), transparent 64%);
+}
+
+/* 薄荷绿与 light 一样是浅色底：分段控件、选中态与 dark 不同，沿用 light 的白色凸起 */
+html[data-theme="mint"] .segmented button[aria-pressed="true"],
+html[data-theme="mint"] .segmented button.active {
+  background: var(--bg-card);
+  color: var(--brand-text);
+  box-shadow: var(--shadow-2);
+}

@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0f6cbd">
+<script>
+  /* Apply the saved theme before first paint to avoid a light flash in dark mode. */
+  (function () {
+    try {
+      var p = localStorage.getItem("rustas-theme");
+      if (p === "teal") p = "light";
+      if (p !== "light" && p !== "dark" && p !== "mint" && p !== "system") p = "system";
+      var dark = p === "dark" || (p === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-theme", p === "mint" ? "mint" : (dark ? "dark" : "light"));
+    } catch (e) {}
+  })();
+</script>
+<title>Rustas</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/xterm.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/views.css">
+<link rel="stylesheet" href="css/views2.css">
+<link rel="stylesheet" href="css/views3.css">
+<link rel="stylesheet" href="css/theme-mint.css">
+</head>
+<body>
+
+<!-- ============================================================
+     认证门屏（默认可见，检查会话后再决定登录 / 初始化）
+     ============================================================ -->
+<div id="gate" class="gate">
+  <div class="gate-visual" aria-hidden="true">
+    <span class="gate-orb orb-a"></span>
+    <span class="gate-orb orb-b"></span>
+    <span class="gate-grid"></span>
+  </div>
+
+  <div class="gate-shell">
+    <section class="gate-brand-panel">
+      <div class="gate-brand-row">
+        <svg class="r-mark gate-r" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="r-logo-grad-gate" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#5b9dff"/>
+              <stop offset="1" stop-color="#7c6cff"/>
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#r-logo-grad-gate)"/>
+          <path d="M22 44V20h13a9 9 0 0 1 0 18h-7" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M33 38l9 6" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-lockup gate-lockup">
+          <span class="brand-plate"><span class="brand-word">Rust</span><span class="brand-a">a</span><span class="brand-sa">s</span></span>
+        </span>
+      </div>
+
+      <div class="gate-brand-copy">
+        <span class="gate-kicker">HOME NAS WORKBENCH</span>
+        <h1>家庭存储，<br>井然有序。</h1>
+        <p>把文件、共享、Docker、软件与终端，收进一个清爽的 Fluent 2 工作台。</p>
+      </div>
+
+      <ul class="gate-features">
+        <li><span class="gf-ico"><svg class="ico"><use href="#i-folder"/></svg></span>文件浏览与 Samba / WebDAV 共享</li>
+        <li><span class="gf-ico"><svg class="ico"><use href="#i-container"/></svg></span>Docker 容器与镜像管理</li>
+        <li><span class="gf-ico"><svg class="ico"><use href="#i-apps"/></svg></span>宿主机软件与服务启停</li>
+        <li><span class="gf-ico"><svg class="ico"><use href="#i-terminal"/></svg></span>SSH Web 终端</li>
+      </ul>
+
+      <div class="gate-brand-foot">单二进制 Rust · 本地静态资源 · 无外部 CDN</div>
+    </section>
+
+    <section class="gate-form-panel">
+      <div id="gate-loading" class="gate-loading">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>正在检查登录状态…</span>
+      </div>
+
+      <div id="gate-form-wrap" class="gate-form-wrap hidden">
+        <div class="gate-form-kicker" id="gate-kicker">账户登录</div>
+        <h2 id="gate-title">欢迎回来</h2>
+        <p class="gate-sub" id="gate-sub">登录以继续管理你的 NAS。</p>
+
+        <form id="gate-form" novalidate>
+          <div class="field">
+            <label for="gate-user">用户名</label>
+            <input id="gate-user" class="input" type="text" name="username" autocomplete="username" placeholder="输入用户名" maxlength="32" spellcheck="false" autocapitalize="off">
+          </div>
+          <div class="field">
+            <label for="gate-pass">密码</label>
+            <div class="password-field">
+              <input id="gate-pass" class="input" type="password" name="password" autocomplete="current-password" placeholder="输入密码" maxlength="128">
+              <button type="button" class="password-toggle" id="gate-pass-toggle" data-toggle-pass="gate-pass" aria-label="显示密码" title="显示密码">
+                <svg class="ico"><use href="#i-eye"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="field hidden" id="gate-pass2-field">
+            <label for="gate-pass2">确认密码</label>
+            <input id="gate-pass2" class="input" type="password" autocomplete="new-password" placeholder="再次输入密码" maxlength="128">
+          </div>
+
+          <div id="gate-err" class="gate-error hidden" role="alert"></div>
+          <button type="submit" class="btn primary large gate-submit" id="gate-btn">
+            <span id="gate-btn-label">登录</span>
+          </button>
+        </form>
+
+        <div class="gate-hint" id="gate-hint"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="gate-copyright">Rustas · NAS 管理面板</div>
+</div>
+
+<!-- ============================================================
+     应用主体
+     ============================================================ -->
+<div id="app" class="app hidden">
+
+  <!-- 顶部 Masthead：品牌 / 横向导航 / 实时状态 / 工具 -->
+  <header class="topbar" id="topbar">
+    <button class="app-brand" id="brand-home" type="button" aria-label="Rustas 首页">
+      <svg class="r-mark top-r" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="r-logo-grad-top" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#5b9dff"/>
+            <stop offset="1" stop-color="#7c6cff"/>
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#r-logo-grad-top)"/>
+        <path d="M22 44V20h13a9 9 0 0 1 0 18h-7" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M33 38l9 6" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-lockup">
+        <span class="brand-plate"><span class="brand-word">Rust</span><span class="brand-a">a</span><span class="brand-sa">s</span></span>
+      </span>
+    </button>
+
+    <nav class="top-nav" aria-label="主导航" role="tablist">
+      <button class="nav-item active" type="button" role="tab" aria-selected="true" data-view="files">
+        <svg class="ico"><use href="#i-folder"/></svg><span>文件</span>
+      </button>
+      <button class="nav-item" type="button" role="tab" aria-selected="false" data-view="docker">
+        <svg class="ico"><use href="#i-container"/></svg><span>Docker</span>
+      </button>
+      <button class="nav-item" type="button" role="tab" aria-selected="false" data-view="software">
+        <svg class="ico"><use href="#i-apps"/></svg><span>软件</span>
+      </button>
+      <button class="nav-item" type="button" role="tab" aria-selected="false" data-view="terminal">
+        <svg class="ico"><use href="#i-terminal"/></svg><span>终端</span>
+      </button>
+      <button class="nav-item" type="button" role="tab" aria-selected="false" data-view="about">
+        <svg class="ico"><use href="#i-info"/></svg><span>关于本机</span>
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="vitals" id="vitals" aria-label="实时系统状态">
+        <button class="vital" type="button" data-kind="cpu" title="CPU 占用与进程">
+          <svg class="ico"><use href="#i-cpu"/></svg><span class="v-val" id="v-cpu">--</span>
+        </button>
+        <button class="vital" type="button" data-kind="ram" title="内存占用与进程">
+          <svg class="ico"><use href="#i-memory"/></svg><span class="v-val" id="v-ram">--</span>
+        </button>
+        <button class="vital" type="button" data-kind="temp" title="CPU 温度（SSE 实时）">
+          <svg class="ico"><use href="#i-thermometer"/></svg><span class="v-val" id="v-temp">--</span>
+        </button>
+        <button class="vital" type="button" data-kind="disk" title="存储占用（点击查看各卷）">
+          <svg class="ico"><use href="#i-disk"/></svg><span class="v-val" id="v-disk">--</span>
+        </button>
+        <button class="vital vital-health" type="button" data-kind="health" data-state="unknown" title="磁盘健康度（点击查看逐盘详情）">
+          <svg class="ico"><use href="#i-shield"/></svg><span class="v-val" id="v-health">--</span>
+        </button>
+        <button class="vital" type="button" data-kind="net" title="网络吞吐">
+          <svg class="ico"><use href="#i-network"/></svg><span class="v-val" id="v-net">--</span>
+        </button>
+      </div>
+
+      <button class="icon-btn" type="button" id="theme-btn" title="切换明暗主题" aria-label="切换明暗主题">
+        <svg class="ico"><use href="#i-sun"/></svg>
+      </button>
+      <button class="icon-btn notif-btn" type="button" id="notif-btn" title="通知中心" aria-label="打开通知中心">
+        <svg class="ico"><use href="#i-bell"/></svg>
+        <span class="badge-dot hidden" id="notif-badge">0</span>
+      </button>
+      <button class="user-btn" type="button" id="user-chip" aria-haspopup="menu" aria-expanded="false" title="账户菜单">
+        <span class="avatar" id="uc-av">?</span>
+        <span class="user-name" id="uc-name">…</span>
+        <svg class="ico ico-sm"><use href="#i-chevron-down"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主工作区 -->
+  <main class="main" id="main" tabindex="-1">
+
+    <!-- ==================== 文件 ==================== -->
+    <section class="view active" id="view-files" data-view="files" aria-labelledby="files-title">
+      <div class="page">
+        <header class="page-head">
+          <div class="page-title">
+            <div class="eyebrow">存储工作区</div>
+            <h1 id="files-title">文件</h1>
+            <p class="page-sub">浏览、整理并共享你的 NAS 文件。数据区自由读写，系统区默认只读保护。</p>
+          </div>
+          <div class="page-actions">
+            <div class="segmented files-tab-only" data-files-tab-only="browse" id="file-view-toggle" role="group" aria-label="文件布局">
+              <button type="button" data-layout="grid" aria-pressed="true" title="网格视图" aria-label="网格视图">
+                <svg class="ico ico-sm"><use href="#i-grid"/></svg>
+              </button>
+              <button type="button" data-layout="list" aria-pressed="false" title="列表视图" aria-label="列表视图">
+                <svg class="ico ico-sm"><use href="#i-list"/></svg>
+              </button>
+            </div>
+            <button class="icon-btn outline files-tab-only" data-files-tab-only="browse" type="button" id="files-refresh" title="刷新当前目录" aria-label="刷新当前目录">
+              <svg class="ico"><use href="#i-refresh"/></svg>
+            </button>
+            <button class="icon-btn outline files-tab-only" data-files-tab-only="browse" type="button" id="files-inspector-btn" title="显示 / 隐藏详细信息" aria-label="切换详细信息窗格">
+              <svg class="ico"><use href="#i-panel"/></svg>
+            </button>
+            <button class="icon-btn outline files-tab-only" data-files-tab-only="shares" type="button" id="shares-refresh" title="刷新共享与服务状态" aria-label="刷新共享与服务状态">
+              <svg class="ico"><use href="#i-refresh"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="tablist" role="tablist" aria-label="文件视图">
+          <button class="tab active" type="button" role="tab" aria-selected="true" data-files-tab="browse">
+            <svg class="ico"><use href="#i-folder"/></svg>文件浏览
+          </button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-files-tab="shares">
+            <svg class="ico"><use href="#i-share"/></svg>已共享<span class="tab-zone" data-tab-zone="shares" title="共享开放范围">共享</span>
+          </button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-files-tab="policy">
+            <svg class="ico"><use href="#i-shield"/></svg>编辑区域<span class="tab-zone zone-edit" data-tab-zone="policy" title="可写白名单">可写</span><span class="badge" id="policy-badge" aria-hidden="true">–</span>
+          </button>
+        </div>
+
+        <!-- ========== 文件浏览 ========== -->
+        <div id="files-panel-browse" role="tabpanel">
+          <div class="command-bar" id="files-command-bar" role="toolbar" aria-label="文件操作">
+            <button class="btn primary" type="button" id="btn-upload">
+              <svg class="ico"><use href="#i-upload"/></svg><span id="btn-upload-label">上传文件</span>
+            </button>
+            <input type="file" id="file-upload-input" class="hidden">
+            <button class="btn ghost" type="button" id="btn-new-folder">
+              <svg class="ico"><use href="#i-folder-plus"/></svg>新建文件夹
+            </button>
+            <span class="cmd-divider" aria-hidden="true"></span>
+            <button class="btn ghost" type="button" id="btn-share-dir">
+              <svg class="ico"><use href="#i-share"/></svg><span id="btn-share-label">共享此目录</span>
+            </button>
+            <button class="btn tonal hidden" type="button" id="btn-paste">
+              <svg class="ico"><use href="#i-paste"/></svg><span id="btn-paste-label">粘贴</span>
+            </button>
+            <button class="btn ghost danger hidden" type="button" id="btn-delete-sel">
+              <svg class="ico"><use href="#i-trash"/></svg><span id="btn-delete-sel-label">删除</span>
+            </button>
+            <span class="cmd-spacer"></span>
+            <span class="cmd-hint" id="files-clip-hint"></span>
+          </div>
+          <div id="files-zone-banner"></div>
+
+          <div class="crumb-row">
+            <div class="crumb-left">
+              <button class="icon-btn small" type="button" id="files-up" title="返回上一级" aria-label="返回上一级">
+                <svg class="ico"><use href="#i-arrow-up"/></svg>
+              </button>
+              <nav class="breadcrumb" id="files-breadcrumb" aria-label="当前路径"></nav>
+            </div>
+            <div class="crumb-meta">
+              <span id="files-count"></span>
+              <span id="files-selection-meta"></span>
+            </div>
+          </div>
+
+          <div class="split-view inspector-open" id="files-split">
+            <div class="view-main">
+              <div id="files-grid" class="file-grid"></div>
+              <div id="files-list" class="file-table hidden"></div>
+            </div>
+            <aside class="detail-pane" id="files-inspector" aria-label="文件详细信息">
+              <div class="detail-head">
+                <h2>详细信息</h2>
+                <button class="icon-btn small" type="button" data-close-inspector aria-label="关闭详细信息">
+                  <svg class="ico"><use href="#i-close"/></svg>
+                </button>
+              </div>
+              <div class="detail-body" id="files-inspector-body"></div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- ========== 已共享 ========== -->
+        <div id="files-panel-shares" class="hidden" role="tabpanel">
+          <div class="files-tab-intro">
+            <span class="chip brand"><svg class="ico"><use href="#i-share"/></svg>SMB / WebDAV</span>
+            <span>每条共享只开放一种协议（SMB 或 WebDAV）；客户端连接用的账号密码就是你的 Rustas 登录账号密码，不再单独设置共享密码。</span>
+          </div>
+          <div class="status-grid" id="shares-status-grid"></div>
+          <div id="shares-alerts" class="stack"></div>
+          <div id="shares-list" class="shares-list"></div>
+        </div>
+
+        <!-- ========== 编辑区域（白名单） ========== -->
+        <div id="files-panel-policy" class="hidden" role="tabpanel">
+          <section class="card settings-card files-policy-panel" aria-label="编辑区域与权限区域入口">
+            <div class="card-head card-head-row">
+              <div class="card-head-main">
+                <span class="card-ico green"><svg class="ico"><use href="#i-shield"/></svg></span>
+                <div>
+                  <h2>编辑区域 <span class="chip purple">可写白名单</span></h2>
+                  <p>系统区默认只读，只有加入白名单的具体子路径可写、可删、可重命名（不能整目录开放 <code>/etc</code>、<code>/usr</code> 等顶层目录）。黑名单区（<code>shadow</code>、<code>.ssh</code>、密钥等）始终可浏览但不可读取、下载或写入，也不能加入白名单。</p>
+                </div>
+              </div>
+              <span class="policy-count" id="policy-count"></span>
+            </div>
+            <div class="policy-zones policy-zones-click" role="group" aria-label="权限区域入口">
+              <button type="button" class="zone-pill zone-pill-btn" data-policy-zone="editable" aria-pressed="false" aria-controls="policy-entries">
+                <span class="zone-dot"></span><b>可编辑区域</b><i>白名单路径 · 可写</i><span class="zp-count" id="zp-n-editable"></span>
+              </button>
+              <button type="button" class="zone-pill zone-pill-btn" data-policy-zone="system" aria-pressed="false" aria-controls="policy-entries">
+                <span class="zone-dot"></span><b>系统区</b><i>只读 · 列顶层目录入口</i><span class="zp-count" id="zp-n-system"></span>
+              </button>
+              <button type="button" class="zone-pill zone-pill-btn" data-policy-zone="forbidden" aria-pressed="false" aria-controls="policy-entries">
+                <span class="zone-dot"></span><b>黑名单区</b><i>只读 · 不可读取/下载/加入白名单</i><span class="zp-count" id="zp-n-forbidden"></span>
+              </button>
+            </div>
+            <div id="policy-entries" class="policy-entries" aria-live="polite"></div>
+          </section>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== Docker ==================== -->
+    <section class="view" id="view-docker" data-view="docker" aria-labelledby="docker-title">
+      <div class="page">
+        <header class="page-head">
+          <div class="page-title">
+            <div class="eyebrow">容器运行时</div>
+            <h1 id="docker-title">Docker</h1>
+            <p class="page-sub">管理容器的启停、升级与 WebUI 入口。删除容器不会删除挂载的宿主目录与数据卷。</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn outline" type="button" id="docker-backup" title="备份全部容器配置（不含数据）">
+              <svg class="ico"><use href="#i-archive"/></svg><span id="docker-backup-label">备份配置</span>
+            </button>
+            <button class="icon-btn outline" type="button" id="docker-refresh" title="刷新容器与镜像" aria-label="刷新容器与镜像">
+              <svg class="ico"><use href="#i-refresh"/></svg>
+            </button>
+            <button class="icon-btn outline" type="button" id="docker-inspector-btn" title="显示 / 隐藏详细信息" aria-label="切换详细信息窗格">
+              <svg class="ico"><use href="#i-panel"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="tablist" role="tablist" aria-label="Docker 资源">
+          <button class="tab active" type="button" role="tab" aria-selected="true" data-docker-tab="containers">
+            <svg class="ico"><use href="#i-container"/></svg>容器<span class="badge" id="docker-count-containers">–</span>
+          </button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-docker-tab="images">
+            <svg class="ico"><use href="#i-layers"/></svg>镜像<span class="badge" id="docker-count-images">–</span>
+          </button>
+        </div>
+
+        <div id="docker-alert" class="stack"></div>
+
+        <div id="docker-panel-containers" role="tabpanel">
+          <div class="split-view inspector-open" id="docker-split">
+            <div class="view-main">
+              <div class="table-card" id="docker-containers-list"></div>
+              <div class="tip-line">
+                <svg class="ico ico-sm"><use href="#i-info"/></svg>
+                <span>删除容器只移除容器本身与容器内可写层，bind 挂载目录与命名卷中的数据会保留在原位。</span>
+              </div>
+            </div>
+            <aside class="detail-pane" id="docker-inspector" aria-label="容器详细信息">
+              <div class="detail-head">
+                <h2>容器详情</h2>
+                <button class="icon-btn small" type="button" data-close-inspector aria-label="关闭详细信息">
+                  <svg class="ico"><use href="#i-close"/></svg>
+                </button>
+              </div>
+              <div class="detail-body" id="docker-inspector-body"></div>
+            </aside>
+          </div>
+        </div>
+
+        <div id="docker-panel-images" class="hidden" role="tabpanel">
+          <div class="table-card" id="docker-images-list"></div>
+          <div class="tip-line">
+            <svg class="ico ico-sm"><use href="#i-info"/></svg>
+            <span>同一镜像 ID 的多个标签已合并为一行；被容器引用的镜像不会出现在可删除操作中。</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 软件 ==================== -->
+    <section class="view" id="view-software" data-view="software" aria-labelledby="software-title">
+      <div class="page">
+        <header class="page-head">
+          <div class="page-title">
+            <div class="eyebrow">宿主机软件</div>
+            <h1 id="software-title">软件</h1>
+            <p class="page-sub">搜索本地软件索引即可一键安装 / 卸载；「我的应用」里维护已装软件（启停、升级、备份配置）；系统组件默认折叠只读。</p>
+          </div>
+          <div class="page-actions">
+            <button class="icon-btn outline sw-tab-only" data-sw-tab-only="software" type="button" id="sw-refresh" title="刷新软件清单" aria-label="刷新软件清单">
+              <svg class="ico"><use href="#i-refresh"/></svg>
+            </button>
+            <button class="icon-btn outline sw-tab-only" data-sw-tab-only="software" type="button" id="sw-inspector-btn" title="显示 / 隐藏详细信息" aria-label="切换详细信息窗格">
+              <svg class="ico"><use href="#i-panel"/></svg>
+            </button>
+            <button class="icon-btn outline sw-tab-only" data-sw-tab-only="services" type="button" id="svc-refresh" title="刷新服务状态" aria-label="刷新服务状态">
+              <svg class="ico"><use href="#i-refresh"/></svg>
+            </button>
+            <button class="icon-btn outline sw-tab-only" data-sw-tab-only="services" type="button" id="svc-inspector-btn" title="显示 / 隐藏详细信息" aria-label="切换详细信息窗格">
+              <svg class="ico"><use href="#i-panel"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="tablist" role="tablist" aria-label="软件视图">
+          <button class="tab active" type="button" role="tab" aria-selected="true" data-sw-tab="software">
+            <svg class="ico"><use href="#i-apps"/></svg>软件<span class="badge" id="sw-tab-count">–</span>
+          </button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-sw-tab="services">
+            <svg class="ico"><use href="#i-server"/></svg>系统服务<span class="tab-zone zone-edit" data-tab-zone="services" title="systemd 服务单元">systemd</span><span class="badge" id="svc-tab-count">–</span>
+          </button>
+        </div>
+
+        <!-- ========== 软件 ========== -->
+        <div id="sw-panel-software" role="tabpanel">
+          <div class="sw-search-area">
+            <div class="search-box">
+              <svg class="ico search-ico"><use href="#i-search"/></svg>
+              <input id="sw-search" class="search-input" type="text" placeholder="搜索软件包（已安装 + 本地索引可安装），例如 nginx、vim、htop…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sw-search-hits" aria-autocomplete="list">
+              <button class="icon-btn small hidden" type="button" id="sw-search-clear" aria-label="清除搜索">
+                <svg class="ico ico-sm"><use href="#i-close"/></svg>
+              </button>
+            </div>
+            <div class="search-hits hidden" id="sw-search-hits" role="listbox" aria-label="软件搜索结果"></div>
+            <div class="sw-catalog" id="sw-catalog">
+              <span class="chip neutral" id="sw-pm-chip">检测包管理器…</span>
+              <span class="sw-catalog-text" id="sw-catalog-text"></span>
+              <button class="btn ghost small" type="button" id="sw-index-refresh" title="刷新软件源缓存（联网）并重建本地索引">
+                <svg class="ico ico-sm"><use href="#i-refresh"/></svg><span id="sw-index-refresh-label">刷新软件源</span>
+              </button>
+            </div>
+            <div class="search-hint" id="sw-search-hint">搜索只匹配已安装软件与本地包索引，不访问网络；已安装未归类的包点击加入「我的应用」，索引包可一键安装 / 卸载。</div>
+          </div>
+          <div class="sw-job hidden" id="sw-job" role="status" aria-live="polite"></div>
+
+          <div class="split-view inspector-open" id="software-split">
+            <div class="view-main">
+              <div class="section-head">
+                <div>
+                  <h2 class="section-title">我的应用 <span class="badge" id="sw-apps-count">–</span></h2>
+                  <p class="section-sub" id="sw-note">正在读取宿主机软件清单…</p>
+                </div>
+              </div>
+              <div class="sw-list" id="sw-apps"></div>
+              <div id="sw-sys-box"></div>
+            </div>
+            <aside class="detail-pane" id="sw-inspector" aria-label="软件详细信息">
+              <div class="detail-head">
+                <h2>软件详情</h2>
+                <button class="icon-btn small" type="button" data-close-inspector aria-label="关闭详细信息">
+                  <svg class="ico"><use href="#i-close"/></svg>
+                </button>
+              </div>
+              <div class="detail-body" id="sw-inspector-body"></div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- ========== 系统服务（systemd） ========== -->
+        <div id="sw-panel-services" class="hidden" role="tabpanel">
+          <div class="svc-toolbar">
+            <div class="svc-filters" id="svc-filters" role="group" aria-label="状态筛选">
+              <button class="chip neutral svc-filter active" type="button" data-svc-filter="all" aria-pressed="true">全部 <b id="svc-n-all">–</b></button>
+              <button class="chip err svc-filter" type="button" data-svc-filter="failed" aria-pressed="false">失败 <b id="svc-n-failed">–</b></button>
+              <button class="chip ok svc-filter" type="button" data-svc-filter="active" aria-pressed="false">运行中 <b id="svc-n-active">–</b></button>
+              <button class="chip neutral svc-filter" type="button" data-svc-filter="inactive" aria-pressed="false">未运行 <b id="svc-n-inactive">–</b></button>
+              <button class="chip neutral svc-filter" type="button" data-svc-filter="custom" aria-pressed="false">自定义 <b id="svc-n-custom">–</b></button>
+            </div>
+            <div class="svc-toolbar-right">
+              <div class="svc-search">
+                <svg class="ico ico-sm"><use href="#i-search"/></svg>
+                <input id="svc-search" class="input" type="text" placeholder="筛选服务名或描述…" autocomplete="off" spellcheck="false" aria-label="筛选服务">
+              </div>
+              <label class="svc-auto" title="每 8 秒自动刷新状态（可随时关闭）">
+                <input type="checkbox" id="svc-auto" checked><span>自动刷新</span>
+              </label>
+            </div>
+          </div>
+          <div id="svc-alert" class="stack"></div>
+          <div class="split-view inspector-open" id="svc-split">
+            <div class="view-main">
+              <div class="table-card" id="svc-list"></div>
+              <div class="tip-line">
+                <svg class="ico ico-sm"><use href="#i-info"/></svg>
+                <span>系统自带单元（/usr/lib/systemd/system）只可启停、启用或禁用；仅 /etc/systemd/system 下的自定义单元可删除（删除前自动备份）。</span>
+              </div>
+            </div>
+            <aside class="detail-pane" id="svc-inspector" aria-label="服务详细信息">
+              <div class="detail-head">
+                <h2>服务详情</h2>
+                <button class="icon-btn small" type="button" data-close-inspector aria-label="关闭详细信息">
+                  <svg class="ico"><use href="#i-close"/></svg>
+                </button>
+              </div>
+              <div class="detail-body" id="svc-inspector-body"></div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 终端 ==================== -->
+    <section class="view" id="view-terminal" data-view="terminal" aria-labelledby="terminal-title">
+      <div class="page">
+        <header class="page-head">
+          <div class="page-title">
+            <div class="eyebrow">远程控制</div>
+            <h1 id="terminal-title">终端</h1>
+            <p class="page-sub">通过宿主机 SSH 服务打开交互式 Shell。密码仅用于本次连接，不写入浏览器存储。</p>
+          </div>
+          <div class="page-actions">
+            <span class="chip neutral" id="term-status-pill"><span class="dot"></span>未连接</span>
+          </div>
+        </header>
+
+        <div id="term-login" class="term-login card">
+          <div class="term-login-visual">
+            <div class="term-glyph">
+              <svg class="ico"><use href="#i-terminal"/></svg>
+            </div>
+            <div class="term-glyph-lines" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <h2>SSH 会话</h2>
+            <p>连接宿主机的 sshd，获得完整的终端体验：颜色、光标、滚动缓冲与自适应窗口尺寸。</p>
+          </div>
+          <div class="term-login-form">
+            <div class="form-head">
+              <h3>连接到宿主机</h3>
+              <p>默认连接容器所在的宿主机回环地址 <code>127.0.0.1</code>。</p>
+            </div>
+            <div id="term-error" class="form-error hidden"></div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="t-user">用户名</label>
+                <input id="t-user" class="input" type="text" placeholder="root" autocomplete="username" spellcheck="false" autocapitalize="off">
+              </div>
+              <div class="field">
+                <label for="t-port">端口</label>
+                <input id="t-port" class="input" type="text" inputmode="numeric" value="22" placeholder="22" maxlength="5">
+              </div>
+              <div class="field span-2">
+                <label for="t-pass">密码</label>
+                <div class="password-field">
+                  <input id="t-pass" class="input" type="password" placeholder="SSH 登录密码" autocomplete="current-password" maxlength="256">
+                  <button type="button" class="password-toggle" id="t-pass-toggle" data-toggle-pass="t-pass" aria-label="显示密码" title="显示密码">
+                    <svg class="ico"><use href="#i-eye"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="term-login-actions">
+              <button class="btn primary large" type="button" id="term-connect">
+                <svg class="ico"><use href="#i-play"/></svg><span id="term-connect-label">连接终端</span>
+              </button>
+              <button class="btn ghost" type="button" id="term-reset">重置</button>
+            </div>
+            <div class="term-notes">
+              <svg class="ico ico-sm"><use href="#i-info"/></svg>
+              <span>需要宿主机 sshd 正在运行并允许 <code>127.0.0.1</code> 登录；容器需以 <code>--network host</code> 运行才能访问宿主 22 端口。</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="term-workspace" class="term-workspace hidden">
+          <div class="term-toolbar">
+            <div class="term-session">
+              <span class="term-pulse" id="term-pulse"></span>
+              <span class="term-session-label" id="term-session-label">session</span>
+              <span class="chip neutral" id="term-session-state">连接中</span>
+            </div>
+            <div class="term-toolbar-actions">
+              <button class="btn ghost small" type="button" id="term-font-down" title="减小终端字号" aria-label="减小终端字号">A−</button>
+              <button class="btn ghost small" type="button" id="term-font-up" title="增大终端字号" aria-label="增大终端字号">A+</button>
+              <span class="cmd-divider"></span>
+              <button class="btn ghost small" type="button" id="term-copy" title="复制终端中选中的文本">
+                <svg class="ico ico-sm"><use href="#i-copy"/></svg>复制
+              </button>
+              <button class="btn ghost small" type="button" id="term-paste" title="粘贴剪贴板内容到终端">
+                <svg class="ico ico-sm"><use href="#i-paste"/></svg>粘贴
+              </button>
+              <button class="btn ghost small" type="button" id="term-clear" title="清空终端屏幕">
+                <svg class="ico ico-sm"><use href="#i-refresh"/></svg>清屏
+              </button>
+              <button class="btn outline small" type="button" id="term-disconnect">
+                <svg class="ico ico-sm"><use href="#i-close"/></svg>断开
+              </button>
+            </div>
+          </div>
+          <div id="term-ended-bar" class="term-ended-bar hidden">
+            <span><svg class="ico ico-sm"><use href="#i-info"/></svg>SSH 会话已结束。</span>
+            <button class="btn outline small" type="button" id="term-reconnect">重新连接</button>
+          </div>
+          <div id="term-container" class="term-container" aria-label="SSH 终端"></div>
+          <div class="term-footer">
+            <span>SSH · 密码通过 WebSocket 首帧发送，不进入 URL 或日志</span>
+            <span id="term-dims"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 关于本机 ==================== -->
+    <section class="view" id="view-about" data-view="about" aria-labelledby="about-title">
+      <div class="page">
+        <header class="page-head">
+          <div class="page-title">
+            <div class="eyebrow">设备与系统</div>
+            <h1 id="about-title">关于本机</h1>
+            <p class="page-sub">硬件与系统信息：系统版本、硬件规格与运行环境。</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn outline" type="button" id="about-refresh">
+              <svg class="ico"><use href="#i-refresh"/></svg><span id="about-refresh-label">刷新信息</span>
+            </button>
+          </div>
+        </header>
+
+        <section class="about-hero card">
+          <div class="about-brand">
+            <div class="about-logo-plate">
+              <svg class="r-mark about-r" viewBox="0 0 64 64" aria-hidden="true">
+                <defs>
+                  <linearGradient id="r-logo-grad-about" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#5b9dff"/>
+                    <stop offset="1" stop-color="#7c6cff"/>
+                  </linearGradient>
+                </defs>
+                <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#r-logo-grad-about)"/>
+                <path d="M22 44V20h13a9 9 0 0 1 0 18h-7" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M33 38l9 6" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="about-brand-copy">
+              <div class="brand-lockup about-lockup">
+                <span class="brand-plate"><span class="brand-word">Rust</span><span class="brand-a">a</span><span class="brand-sa">s</span></span>
+              </div>
+              <p class="about-tagline">NAS 管理面板 · 单二进制 Rust</p>
+              <div class="about-badges">
+                <span class="chip brand" id="about-version">版本读取中…</span>
+                <span class="chip neutral">家用 NAS 工作台</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="about-hero-side">
+            <div class="about-quick" aria-label="设备速览">
+              <div class="quick-stat">
+                <span class="quick-label">CPU 温度</span>
+                <span class="quick-value" id="aq-temp">--</span>
+              </div>
+              <div class="quick-stat">
+                <span class="quick-label">内存</span>
+                <span class="quick-value" id="aq-mem">--</span>
+              </div>
+              <div class="quick-stat">
+                <span class="quick-label">开机时长</span>
+                <span class="quick-value" id="aq-uptime">--</span>
+              </div>
+            </div>
+            <a class="btn outline about-home-link" id="about-homepage" href="https://github.com/molodye/rustas" target="_blank" rel="noopener noreferrer">
+              <svg class="ico"><use href="#i-external"/></svg>项目主页
+            </a>
+          </div>
+        </section>
+
+        <div id="about-error" class="stack"></div>
+
+        <section class="card settings-card" id="section-system">
+          <div class="card-head">
+            <span class="card-ico brand"><svg class="ico"><use href="#i-server"/></svg></span>
+            <div>
+              <h2>设备与系统</h2>
+              <p>系统版本、硬件规格与运行环境</p>
+            </div>
+          </div>
+          <div id="about-table" class="info-grid"></div>
+        </section>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ============================================================
+     浮层：系统状态 Flyout
+     ============================================================ -->
+<div id="status-flyout" class="flyout status-flyout hidden" role="dialog" aria-label="实时系统状态">
+  <div class="flyout-head">
+    <div>
+      <div class="flyout-title">系统状态</div>
+      <div class="flyout-sub">每 5 秒刷新 · 温度历史仅保存在内存</div>
+    </div>
+    <button class="icon-btn small" type="button" id="vitals-close" aria-label="关闭系统状态">
+      <svg class="ico ico-sm"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="status-tabs" id="status-tabs" role="tablist" aria-label="状态分类">
+    <button class="status-tab" type="button" role="tab" data-status-tab="cpu" aria-selected="false">CPU</button>
+    <button class="status-tab" type="button" role="tab" data-status-tab="ram" aria-selected="false">内存</button>
+    <button class="status-tab" type="button" role="tab" data-status-tab="temp" aria-selected="false">温度</button>
+    <button class="status-tab" type="button" role="tab" data-status-tab="disk" aria-selected="false">存储</button>
+    <button class="status-tab" type="button" role="tab" data-status-tab="health" aria-selected="false">健康</button>
+    <button class="status-tab" type="button" role="tab" data-status-tab="net" aria-selected="false">网络</button>
+  </div>
+  <div class="status-panes">
+    <div class="status-pane hidden" data-status-pane="cpu">
+      <div class="metric-head">
+        <div><span class="metric-label">CPU 占用</span><span class="metric-big" id="status-cpu-val">--</span></div>
+        <span class="metric-side" id="status-cpu-sub"></span>
+      </div>
+      <div class="meter"><i id="status-cpu-bar" style="width:0%"></i></div>
+      <div class="subhead">占用最高的进程</div>
+      <table class="mini-table">
+        <thead><tr><th>进程</th><th class="num">CPU</th></tr></thead>
+        <tbody id="proc-cpu-list"><tr><td colspan="2" class="muted">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="status-pane hidden" data-status-pane="ram">
+      <div class="metric-head">
+        <div><span class="metric-label">内存占用</span><span class="metric-big" id="status-ram-val">--</span></div>
+        <span class="metric-side" id="status-ram-sub"></span>
+      </div>
+      <div class="meter"><i id="status-ram-bar" style="width:0%"></i></div>
+      <div class="subhead">占用最高的进程</div>
+      <table class="mini-table">
+        <thead><tr><th>进程</th><th class="num">内存</th></tr></thead>
+        <tbody id="proc-ram-list"><tr><td colspan="2" class="muted">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="status-pane hidden" data-status-pane="temp">
+      <div class="metric-head">
+        <div><span class="metric-label">CPU 温度</span><span class="metric-big" id="status-temp-val">--</span></div>
+        <span class="metric-side" id="status-temp-sub">最近 2 小时</span>
+      </div>
+      <div class="temp-chart-wrap">
+        <svg id="temp-chart" viewBox="0 0 380 132" preserveAspectRatio="none" role="img" aria-label="CPU 温度曲线"></svg>
+      </div>
+      <div class="temp-foot">
+        <span>70°C 警戒线</span>
+        <span id="temp-range">等待采样点</span>
+      </div>
+    </div>
+    <div class="status-pane hidden" data-status-pane="disk">
+      <div class="subhead" id="status-disk-count">存储卷</div>
+      <div id="status-disk-list" class="disk-meter-list"></div>
+    </div>
+    <div class="status-pane hidden" data-status-pane="health">
+      <div class="disk-health-summary" id="disk-health-summary">
+        <span class="dhs-ico"><svg class="ico ico-sm"><use href="#i-shield"/></svg></span>
+        <div class="dhs-main">
+          <div class="dhs-title">磁盘健康度 <span class="dhs-state" id="status-health-val" data-state="unknown">--</span></div>
+          <div class="dhs-sub" id="status-health-sub">正在读取体检结果…</div>
+        </div>
+        <button class="btn outline small" type="button" id="status-health-check">立即体检</button>
+      </div>
+      <div class="subhead" id="status-health-count">物理磁盘</div>
+      <div id="status-health-list" class="disk-health-list"></div>
+      <div class="health-foot" id="status-health-foot"></div>
+    </div>
+    <div class="status-pane hidden" data-status-pane="net">
+      <div class="metric-head">
+        <div>
+          <span class="metric-label">网络吞吐</span>
+          <div class="net-big"><span class="down" id="status-net-down">--</span><span class="up" id="status-net-up">--</span></div>
+        </div>
+        <span class="metric-side">实时速率</span>
+      </div>
+      <div class="subhead">各网卡明细</div>
+      <table class="mini-table">
+        <thead><tr><th>网卡</th><th class="num">下行</th><th class="num">上行</th></tr></thead>
+        <tbody id="if-list"><tr><td colspan="3" class="muted">加载中…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 账户菜单 -->
+<div id="user-menu" class="flyout user-flyout hidden" role="menu" aria-label="账户菜单">
+  <div class="user-menu-head">
+    <span class="avatar large" id="um-av">?</span>
+    <div>
+      <strong id="um-name">-</strong>
+      <span>管理员 · 唯一账号</span>
+    </div>
+  </div>
+  <div class="menu-sep"></div>
+  <div class="menu-theme" id="appearance-controls" role="group" aria-label="界面主题">
+    <div class="menu-theme-title"><svg class="ico ico-sm"><use href="#i-palette"/></svg><span>外观</span></div>
+    <div class="segmented wide">
+      <button type="button" data-theme-choice="system" title="跟随系统">
+        <svg class="ico ico-sm"><use href="#i-monitor"/></svg>系统
+      </button>
+      <button type="button" data-theme-choice="light" title="浅色">
+        <svg class="ico ico-sm"><use href="#i-sun"/></svg>浅色
+      </button>
+      <button type="button" data-theme-choice="dark" title="深色">
+        <svg class="ico ico-sm"><use href="#i-moon"/></svg>深色
+      </button>
+      <button type="button" data-theme-choice="mint" title="薄荷绿">
+        <svg class="ico ico-sm"><use href="#i-leaf"/></svg>薄荷
+      </button>
+    </div>
+  </div>
+  <div class="menu-sep"></div>
+  <button class="menu-item" type="button" role="menuitem" data-user-act="change">
+    <svg class="ico"><use href="#i-key"/></svg>修改密码
+  </button>
+  <button class="menu-item danger" type="button" role="menuitem" data-user-act="logout">
+    <svg class="ico"><use href="#i-logout"/></svg>退出登录
+  </button>
+</div>
+
+<!-- 通用菜单 Flyout（由 JS 动态填充） -->
+<div id="menu-flyout" class="menu-flyout hidden" role="menu"></div>
+
+<!-- ============================================================
+     通知中心抽屉
+     ============================================================ -->
+<div id="notif-scrim" class="drawer-scrim hidden"></div>
+<aside id="notif-drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="notif-heading">
+  <div class="drawer-head">
+    <div class="drawer-title-wrap">
+      <button class="icon-btn small hidden" type="button" id="notif-back" aria-label="返回通知列表">
+        <svg class="ico"><use href="#i-chevron-left"/></svg>
+      </button>
+      <div>
+        <h2 id="notif-heading">通知中心</h2>
+        <p id="notif-sub">服务异常与恢复记录</p>
+      </div>
+    </div>
+    <div class="drawer-head-actions">
+      <button class="btn ghost small" type="button" id="notif-markread">全部已读</button>
+      <button class="icon-btn small" type="button" id="notif-clear" title="清空通知" aria-label="清空通知">
+        <svg class="ico ico-sm"><use href="#i-trash"/></svg>
+      </button>
+      <span class="drawer-head-sep" aria-hidden="true"></span>
+      <button class="icon-btn small" type="button" id="notif-close" aria-label="关闭通知中心">
+        <svg class="ico"><use href="#i-close"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="notif-body" class="drawer-body"></div>
+  <div id="notif-alert-actions" class="drawer-foot hidden"></div>
+</aside>
+
+<!-- 检查器遮罩 / 通用对话框 / Toast -->
+<div id="inspector-scrim" class="inspector-scrim"></div>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+  <div id="dialog" class="dialog" tabindex="-1"></div>
+</div>
+
+<div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+<!-- ============================================================
+     图标雪碧图（Fluent 风格线性图标，24px 网格）
+     ============================================================ -->
+<svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.1A2.1 2.1 0 0 1 5.6 5h3.7c.6 0 1.1.2 1.5.6l1.2 1.2h6.4a2.1 2.1 0 0 1 2.1 2.1v8a2.1 2.1 0 0 1-2.1 2.1H5.6a2.1 2.1 0 0 1-2.1-2.1z"/></symbol>
+  <symbol id="i-folder-shared" viewBox="0 0 24 24"><path d="M3.5 7.1A2.1 2.1 0 0 1 5.6 5h3.7c.6 0 1.1.2 1.5.6l1.2 1.2h6.4a2.1 2.1 0 0 1 2.1 2.1v8a2.1 2.1 0 0 1-2.1 2.1H5.6a2.1 2.1 0 0 1-2.1-2.1z"/><circle cx="9.2" cy="13.3" r="1.25"/><circle cx="15" cy="10.8" r="1.25"/><circle cx="15" cy="15.8" r="1.25"/><path d="M10.3 12.7l3.6-1.3M10.3 13.9l3.6 1.3" stroke-width="1.4"/></symbol>
+  <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3.5 7.1A2.1 2.1 0 0 1 5.6 5h3.7c.6 0 1.1.2 1.5.6l1.2 1.2h6.4a2.1 2.1 0 0 1 2.1 2.1v8a2.1 2.1 0 0 1-2.1 2.1H5.6a2.1 2.1 0 0 1-2.1-2.1z"/><path d="M12 10.4v6M9 13.4h6"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.4"/><circle cx="17.5" cy="5.8" r="2.4"/><circle cx="17.5" cy="18.2" r="2.4"/><path d="M8.2 10.9l7.1-3.9M8.2 13.1l7.1 3.9"/></symbol>
+  <symbol id="i-container" viewBox="0 0 24 24"><rect x="3.5" y="9" width="7" height="6" rx="1.3"/><rect x="13.5" y="9" width="7" height="6" rx="1.3"/><rect x="8.5" y="3.8" width="7" height="4.4" rx="1.3"/><path d="M3.5 18.6h17"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3.5L21 8l-9 4.5L3 8z"/><path d="M3 12.2l9 4.5 9-4.5M3 16.2l9 4.5 9-4.5"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.8"/><path d="M16.7 13.4v6.6M13.4 16.7h6.6"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.2 9.4l2.8 2.6-2.8 2.6M12.6 15h4.2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 16H6l1.7-2.5V10a4.3 4.3 0 1 1 8.6 0v3.5z"/><path d="M9.8 19.2a2.3 2.3 0 0 0 4.4 0"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.8"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5L17 7M7 17l-1.5 1.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 13.6A8.2 8.2 0 1 1 10.4 4 6.5 6.5 0 0 0 20 13.6z"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M12 16v3.5M8.5 19.5h7"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.2v3.3M14.5 3.2v3.3M9.5 17.5v3.3M14.5 17.5v3.3M3.2 9.5h3.3M3.2 14.5h3.3M17.5 9.5h3.3M17.5 14.5h3.3"/><rect x="10" y="10" width="4" height="4" rx=".8"/></symbol>
+  <symbol id="i-memory" viewBox="0 0 24 24"><rect x="3.2" y="6.8" width="17.6" height="10.4" rx="2"/><rect x="6.8" y="9.8" width="4" height="4" rx=".7"/><rect x="13.2" y="9.8" width="4" height="4" rx=".7"/><path d="M7 17.2v2.2M12 17.2v2.2M17 17.2v2.2"/></symbol>
+  <symbol id="i-thermometer" viewBox="0 0 24 24"><path d="M10.5 14V5.5a1.5 1.5 0 0 1 3 0V14a3.6 3.6 0 1 1-3 0z"/><path d="M12 16.5v-6"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><rect x="3.5" y="4.8" width="17" height="6.2" rx="1.8"/><rect x="3.5" y="13" width="17" height="6.2" rx="1.8"/><circle cx="7.3" cy="7.9" r=".8" fill="currentColor" stroke="none"/><circle cx="7.3" cy="16.1" r=".8" fill="currentColor" stroke="none"/><path d="M11 7.9h6M11 16.1h6"/></symbol>
+  <symbol id="i-network" viewBox="0 0 24 24"><path d="M7.5 19V6.5M4.4 9.6l3.1-3.1 3.1 3.1M16.5 5v12.5M13.4 14.4l3.1 3.1 3.1-3.1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.1 2"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M14.5 4.8v14.4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2L20 20"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4.2M7.6 8.6L12 4.2l4.4 4.4M4.5 15.2v2.6a2.2 2.2 0 0 0 2.2 2.2h10.6a2.2 2.2 0 0 0 2.2-2.2v-2.6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.2v11.3M7.6 11.1L12 15.5l4.4-4.4M4.5 15.2v2.6a2.2 2.2 0 0 0 2.2 2.2h10.6a2.2 2.2 0 0 0 2.2-2.2v-2.6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6.5" cy="6.8" r="2.6"/><circle cx="6.5" cy="17.2" r="2.6"/><path d="M8.7 8.5l10.3 10.5M8.7 15.5L19 5"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="5.5" width="14" height="15" rx="2"/><path d="M9 5.5v-.7A1.3 1.3 0 0 1 10.3 3.5h3.4A1.3 1.3 0 0 1 15 4.8v.7"/><rect x="8.5" y="10.6" width="7" height="6.4" rx="1"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.6h15M9.5 6.6V4.9a1.3 1.3 0 0 1 1.3-1.3h2.4a1.3 1.3 0 0 1 1.3 1.3v1.7"/><path d="M6.5 6.6l.9 12.2a1.8 1.8 0 0 0 1.8 1.7h5.6a1.8 1.8 0 0 0 1.8-1.7l.9-12.2M10 10.7v5.8M14 10.7v5.8"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v4.2h-4.2"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.2 6.2l11.6 11.6M17.8 6.2L6.2 17.8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.8 12.6l4.7 4.7L19.2 6.8"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M8.2 12.2l2.6 2.6 5-5.4"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6.5 9.3l5.5 5.4 5.5-5.4"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="M6.5 14.7L12 9.3l5.5 5.4"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M14.7 6.5L9.3 12l5.4 5.5"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9.3 6.5L14.7 12l-5.4 5.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h4L19.2 8.8a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4.5 15.5z"/><path d="M13.8 6.4l3.8 3.8"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M13.5 5h5.5v5.5M18.5 5.5L11 13M17 13.8v3.7a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3.8"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.3" width="14" height="10" rx="2.2"/><path d="M8.2 10.3V8a3.8 3.8 0 0 1 7.6 0v2.3M12 14.3v2.3"/></symbol>
+  <symbol id="i-lock-open" viewBox="0 0 24 24"><rect x="5" y="10.3" width="14" height="10" rx="2.2"/><path d="M8.2 10.3V8a3.8 3.8 0 0 1 7.2-1.7M12 14.3v2.3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.5v5.5c0 4.2-2.9 7.2-7 9-4.1-1.8-7-4.8-7-9V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
+  <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 4.2l8.8 15.1a1 1 0 0 1-.9 1.5H4.1a1 1 0 0 1-.9-1.5z"/><path d="M12 9.6v4.6"/><circle cx="12" cy="17.3" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.2 5.4v13.2L19 12z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M19.3 12a7.3 7.3 0 1 1-2.1-5.2"/><path d="M19.3 4.2v4.7h-4.7"/></symbol>
+  <symbol id="i-upgrade" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 16.2V8.2M8.8 11.2L12 8l3.2 3.2"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="5" rx="1.5"/><path d="M5 9.5v8.2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5M10 13h4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M3.6 12h16.8M12 3.3c2.3 2.3 3.5 5.2 3.5 8.7s-1.2 6.4-3.5 8.7c-2.3-2.3-3.5-5.2-3.5-8.7s1.2-6.4 3.5-8.7z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 19.5c1.1-3.4 3.9-5.2 7.2-5.2s6.1 1.8 7.2 5.2"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M13.5 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7"/><path d="M10.5 12h9.5M16.8 8.7l3.2 3.3-3.2 3.3"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14.5" r="3.8"/><path d="M11 11.8L20 3M16.2 7l2.6 2.6M13.4 9.8l2.2 2.2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12S6.3 5.8 12 5.8 21.2 12 21.2 12 17.7 18.2 12 18.2 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="3.1"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M4 4l16 16M9.9 6.2A9.9 9.9 0 0 1 12 5.8c5.7 0 9.2 6.2 9.2 6.2a15.6 15.6 0 0 1-2.7 3.5M14.4 15.3A6 6 0 0 1 12 18.2C6.3 18.2 2.8 12 2.8 12a16.3 16.3 0 0 1 3-3.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.8 11.2L12 4.2l8.2 7M5.8 9.7v8.9a1.9 1.9 0 0 0 1.9 1.9h8.6a1.9 1.9 0 0 0 1.9-1.9V9.7"/><path d="M9.8 20.5v-5.2h4.4v5.2"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-layers-alt" viewBox="0 0 24 24"><path d="M12 3.5L21 8l-9 4.5L3 8z"/><path d="M3 12.2l9 4.5 9-4.5"/></symbol>
+  <symbol id="i-globe-alt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M3.6 12h16.8M12 3.3c2.3 2.3 3.5 5.2 3.5 8.7s-1.2 6.4-3.5 8.7c-2.3-2.3-3.5-5.2-3.5-8.7s1.2-6.4 3.5-8.7z"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5.4 18.6C5.4 10.8 10.6 5.4 18.8 5.4c.8 7.2-3.2 13.2-11.4 13.2H5.4z"/><path d="M5.4 18.6c2.6-4.4 6.1-7.4 10.4-9.4"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.2-.8 2.2-1.9 0-.7-.3-1.2-.7-1.7-.4-.5-.6-.9-.6-1.5 0-1.2 1-2.1 2.4-2.1h1.9a3.3 3.3 0 0 0 3.3-3.3c0-3.7-3.8-6.5-8.5-6.5z"/><circle cx="7.8" cy="11.6" r="1" fill="currentColor" stroke="none"/><circle cx="10.3" cy="7.7" r="1" fill="currentColor" stroke="none"/><circle cx="15.1" cy="7.6" r="1" fill="currentColor" stroke="none"/><circle cx="17.6" cy="11.2" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3.8" y="4.2" width="16.4" height="6.4" rx="1.8"/><rect x="3.8" y="13.4" width="16.4" height="6.4" rx="1.8"/><circle cx="7.4" cy="7.4" r=".8" fill="currentColor" stroke="none"/><circle cx="7.4" cy="16.6" r=".8" fill="currentColor" stroke="none"/><path d="M11 7.4h5.6M11 16.6h5.6"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 6h11.2M8.5 12h11.2M8.5 18h11.2"/><circle cx="4.6" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4.6" cy="18" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.5 3.5h7.2L18.5 8.3v10.2a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M13.5 3.5v5h5"/></symbol>
+  <symbol id="i-file-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><circle cx="8.7" cy="9.5" r="1.4"/><path d="M4.5 17l4.5-4.5 3.2 3.2 2.8-2.8 4.5 4.5"/></symbol>
+  <symbol id="i-file-video" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="M10 9.3l4.5 2.7-4.5 2.7z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-file-audio" viewBox="0 0 24 24"><path d="M9.5 17.5V6.3l9-1.8v11"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></symbol>
+  <symbol id="i-file-zip" viewBox="0 0 24 24"><path d="M6.5 3.5h11a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M10.5 3.5v4"/><path d="M8.6 7.5h3.8M8.6 10h3.8M8.6 12.5h3.8M8.6 15h3.8M8.6 17.5h3.8" stroke-width="1.3"/></symbol>
+  <symbol id="i-file-doc" viewBox="0 0 24 24"><path d="M6.5 3.5h7.2L18.5 8.3v10.2a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M13.5 3.5v5h5M8.2 12.5h7.2M8.2 16h5.2"/></symbol>
+  <symbol id="i-file-pdf" viewBox="0 0 24 24"><path d="M6.5 3.5h7.2L18.5 8.3v10.2a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M13.5 3.5v5h5"/><path d="M8.2 16.4c1.5-.2 2.7-2.9 2.3-4.1-.4-1.2-1.3 2.2-.3 3.5.8.9 2.6.7 4.3.3" stroke-width="1.4"/></symbol>
+  <symbol id="i-file-sheet" viewBox="0 0 24 24"><path d="M6.5 3.5h7.2L18.5 8.3v10.2a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M13.5 3.5v5h5"/><path d="M8 12.2h8M8 15h8M8 17.8h8M11 11.3v7.3M14 11.3v7.3" stroke-width="1.3"/></symbol>
+  <symbol id="i-file-slide" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M12 16.5v3.5M8 20.5h8"/><path d="M10.2 8l4.2 2.4-4.2 2.4z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-file-code" viewBox="0 0 24 24"><path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5M13.5 5.5l-3 13"/></symbol>
+</svg>
+
+<script src="vendor/xterm.js"></script>
+<script src="vendor/xterm-addon-fit.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
