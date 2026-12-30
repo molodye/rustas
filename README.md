@@ -1,6 +1,6 @@
 # Rustas
 
-![Rustas](ui/assets/favicon.svg)
+<img src="ui/assets/favicon.svg" width="28" height="28" alt="Rustas">
 
 **轻 NAS 玩乐 · 功能较全的 NAS 管理面板** — 一个 Docker 容器，把文件、SMB/WebDAV 共享、Docker 容器与镜像、软件包安装、systemd 服务、终端和监控收进一个 Fluent 2 工作台。
 
