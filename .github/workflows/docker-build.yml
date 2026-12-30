@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # Docs / images only (README.md, README_EN.md, RELEASE_NOTES*, ui/assets/**)
+    # do not change the binary, so skip the multi-arch image build for them.
+    paths-ignore:
+      - '**.md'
+      - 'ui/assets/**'
   workflow_dispatch:
 
 permissions:
